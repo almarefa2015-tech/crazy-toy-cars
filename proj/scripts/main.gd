@@ -24,6 +24,10 @@ func _autotest(args: PackedStringArray) -> void:
 		if a.begins_with("--track="):
 			ti = int(a.substr(8))
 	Game.unlocked = 3
+	if args.has("--cup"):
+		Game.start_cup()
+		Game.cup_round = 4
+		Game.track_index = ti
 	start_race(ti)
 	var r = current
 	if args.has("--aiplayer"):
@@ -63,6 +67,9 @@ func _autotest(args: PackedStringArray) -> void:
 				r.player.item = sdef[1]; r.use_item(r.player)
 			"finish":
 				r.player.lap = Game.LAPS + 1
+				for c in r.cars:
+					if c != r.player:
+						c.lap = Game.LAPS + 1
 		get_viewport().get_texture().get_image().save_png(out + "/shot_%02d_%s.png" % [k, sdef[1]])
 		k += 1
 	get_tree().quit()

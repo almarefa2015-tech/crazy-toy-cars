@@ -33,7 +33,7 @@ func _ready() -> void:
 	var right := VBoxContainer.new()
 	right.anchor_left = 0.44
 	right.anchor_right = 0.98
-	right.anchor_top = 0.04
+	right.anchor_top = 0.12
 	right.anchor_bottom = 0.96
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	right.add_theme_constant_override("separation", 10)
@@ -47,7 +47,7 @@ func _ready() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(row)
-	row.add_child(_arrow("res://ui/direction_left.png", func(): _change_car(-1)))
+	row.add_child(_arrow("res://ui/btn_left.png", func(): _change_car(-1)))
 	var svc := SubViewportContainer.new()
 	svc.stretch = true
 	svc.custom_minimum_size = Vector2(360, 240)
@@ -91,7 +91,7 @@ func _ready() -> void:
 	vp.add_child(turntable)
 	car_holder = Node3D.new()
 	vp.add_child(car_holder)
-	row.add_child(_arrow("res://ui/direction_right.png", func(): _change_car(1)))
+	row.add_child(_arrow("res://ui/btn_right.png", func(): _change_car(1)))
 
 	lbl_car = _label("", 30)
 	right.add_child(lbl_car)
@@ -102,7 +102,7 @@ func _ready() -> void:
 	trow.alignment = BoxContainer.ALIGNMENT_CENTER
 	trow.add_theme_constant_override("separation", 14)
 	right.add_child(trow)
-	trow.add_child(_arrow("res://ui/direction_left.png", func(): _change_track(-1), 0.6))
+	trow.add_child(_arrow("res://ui/btn_left.png", func(): _change_track(-1), 0.27))
 	lock_icon = TextureRect.new()
 	lock_icon.texture = load("res://ui/icon_lock.png")
 	lock_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -112,15 +112,60 @@ func _ready() -> void:
 	lbl_track = _label("", 32)
 	lbl_track.custom_minimum_size = Vector2(300, 0)
 	trow.add_child(lbl_track)
-	trow.add_child(_arrow("res://ui/direction_right.png", func(): _change_track(1), 0.6))
+	trow.add_child(_arrow("res://ui/btn_right.png", func(): _change_track(1), 0.27))
 	lbl_track_info = _label("", 22, Color(0.8, 0.8, 1.0))
 	right.add_child(lbl_track_info)
 
-	btn_race = preload("res://scripts/race.gd").make_button("RACE!", func(): start_race.emit(), Color(0.35, 0.75, 0.1))
-	btn_race.custom_minimum_size = Vector2(300, 90)
-	btn_race.add_theme_font_size_override("font_size", 46)
-	btn_race.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	right.add_child(btn_race)
+	var RaceScript = preload("res://scripts/race.gd")
+	var brow := HBoxContainer.new()
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
+	brow.add_theme_constant_override("separation", 18)
+	right.add_child(brow)
+	btn_race = RaceScript.make_button("RACE!", func():
+		Game.cup_active = false
+		start_race.emit(), Color(0.35, 0.75, 0.1))
+	btn_race.custom_minimum_size = Vector2(240, 84)
+	btn_race.add_theme_font_size_override("font_size", 42)
+	brow.add_child(btn_race)
+	var btn_cup: Button = RaceScript.make_button("CUP 🏆", func():
+		Game.start_cup()
+		start_race.emit(), Color(0.95, 0.6, 0.1))
+	btn_cup.text = "CUP"
+	btn_cup.custom_minimum_size = Vector2(200, 84)
+	btn_cup.add_theme_font_size_override("font_size", 42)
+	brow.add_child(btn_cup)
+	var cup_info := _label("CUP = all 5 tracks in a row, most points wins!", 18, Color(0.85, 0.85, 1.0))
+	right.add_child(cup_info)
+
+	# music / sound toggles (top right)
+	var tg := HBoxContainer.new()
+	tg.anchor_left = 1.0
+	tg.anchor_right = 1.0
+	tg.offset_left = -330
+	tg.offset_right = -16
+	tg.offset_top = 12
+	tg.alignment = BoxContainer.ALIGNMENT_END
+	tg.add_theme_constant_override("separation", 10)
+	add_child(tg)
+	var bm: Button = RaceScript.make_button("", func(): pass, Color(0.45, 0.2, 0.8))
+	var bs: Button = RaceScript.make_button("", func(): pass, Color(0.45, 0.2, 0.8))
+	for b in [bm, bs]:
+		b.custom_minimum_size = Vector2(150, 52)
+		b.add_theme_font_size_override("font_size", 20)
+		tg.add_child(b)
+	var refresh := func():
+		bm.text = "MUSIC: " + ("ON" if Game.music_on else "OFF")
+		bs.text = "SOUND: " + ("ON" if Game.sound_on else "OFF")
+	bm.pressed.connect(func():
+		Game.music_on = not Game.music_on
+		Game.update_music()
+		Game.save_data()
+		refresh.call())
+	bs.pressed.connect(func():
+		Game.sound_on = not Game.sound_on
+		Game.save_data()
+		refresh.call())
+	refresh.call()
 
 	_change_car(0)
 	_change_track(0)
@@ -141,7 +186,7 @@ func _label(text: String, size: int, col := Color.WHITE) -> Label:
 	return l
 
 
-func _arrow(tex: String, cb: Callable, s := 0.8) -> TextureButton:
+func _arrow(tex: String, cb: Callable, s := 0.42) -> TextureButton:
 	var b := TextureButton.new()
 	b.texture_normal = load(tex)
 	b.ignore_texture_size = true
@@ -149,6 +194,7 @@ func _arrow(tex: String, cb: Callable, s := 0.8) -> TextureButton:
 	var sz: Vector2 = b.texture_normal.get_size() * s
 	b.custom_minimum_size = sz
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(func(): Game.sfx("click", -6))
 	b.pressed.connect(cb)
 	return b
 

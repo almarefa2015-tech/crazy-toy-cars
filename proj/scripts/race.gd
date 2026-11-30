@@ -132,6 +132,7 @@ func _build_cars(t: Dictionary) -> void:
 	models.shuffle()
 	var names := AI_NAMES.duplicate()
 	names.shuffle()
+	var ai_k := 0
 	var player_slot := 4
 	for k in NUM_CARS:
 		var c := Car.new()
@@ -146,8 +147,13 @@ func _build_cars(t: Dictionary) -> void:
 			model_i = Game.car_index
 			player = c
 		else:
-			c.display_name = names[k % names.size()]
-			model_i = models[k % models.size()]
+			if Game.cup_active:
+				c.display_name = Game.cup_ai[ai_k]["name"]
+				model_i = Game.cup_ai[ai_k]["model"]
+			else:
+				c.display_name = names[k % names.size()]
+				model_i = models[k % models.size()]
+			ai_k += 1
 			c.max_speed = 17.5 * t["ai_speed"] * rng.randf_range(0.93, 1.0)
 		add_child(c)
 		c.setup(Game.CARS[model_i]["model"])
@@ -181,7 +187,8 @@ func _build_audio() -> void:
 	engine.stream = s
 	engine.volume_db = -12
 	add_child(engine)
-	engine.play()
+	if Game.sound_on:
+		engine.play()
 	sfx_hit = AudioStreamPlayer.new()
 	sfx_hit.stream = load("res://audio/impact.ogg")
 	add_child(sfx_hit)
@@ -473,7 +480,10 @@ func _physics_process(dt: float) -> void:
 	if state == "countdown":
 		countdown -= dt
 		var n := int(ceil(countdown - 0.6))
-		lbl_count.text = str(n) if n >= 1 else "GO!"
+		var new_txt := str(n) if n >= 1 else "GO!"
+		if new_txt != lbl_count.text:
+			Game.sfx("go" if n < 1 else "beep", -4)
+		lbl_count.text = new_txt
 		if countdown <= 0.6 and lbl_count.text == "GO!" and state == "countdown":
 			state = "racing"
 			get_tree().create_timer(0.8).timeout.connect(func(): lbl_count.text = "")
@@ -592,9 +602,11 @@ func _update_boxes(dt: float) -> void:
 						c.item_timer = rng.randf_range(0.8, 3.0)
 						if c == player:
 							flash_message("GOT " + ITEM_NAMES[c.item] + "!", 1.2)
+							Game.sfx("pickup", -4)
 					elif c == player and bag.size() < 2:
 						bag.append(_roll_item(c))
 						flash_message("GOT " + ITEM_NAMES[bag[-1]] + "!", 1.2)
+						Game.sfx("pickup", -4)
 						_refresh_bag()
 				break
 
@@ -624,6 +636,10 @@ func use_item(c: Car) -> void:
 		c.item = bag.pop_front()
 		_shown_item = "-"
 		_refresh_bag()
+	var near := c == player or c.position.distance_to(player.position) < 30.0
+	if near:
+		var snd := {"rocket": "launch", "water": "launch", "ice": "freeze", "zap": "zap", "nitro": "nitro", "shield": "shield", "nails": "drop", "oil": "drop", "gum": "gum"}
+		Game.sfx(snd.get(it, "drop"), -3 if c == player else -10)
 	match it:
 		"rocket":
 			var target: Car = _car_ahead(c, 60.0)
@@ -732,10 +748,13 @@ func _update_rockets(dt: float) -> void:
 			if absf(_rocket_lateral(r)) > Track.HALF_W + 2.5:
 				done = true
 		if done:
+			var vol := -4.0 if r["pos"].distance_to(player.position) < 25.0 else -14.0
 			if is_water:
 				FX.splash(self, r["pos"])
+				Game.sfx("splash", vol)
 			else:
 				FX.explosion(self, r["pos"])
+				Game.sfx("boom", vol)
 			node.queue_free()
 			rockets.erase(r)
 
@@ -774,12 +793,11 @@ func _on_car_hit(c: Car, text: String) -> void:
 	FX.burst(self, c.position + Vector3.UP * 1.0, FX.TEX_STAR, Color(1, 1, 0.6), 10, 0.7, 5.0, 0.6)
 	if c == player:
 		flash_message(text)
-		sfx_hit.play()
+		if Game.sound_on:
+			sfx_hit.play()
 		Input.vibrate_handheld(120)
-	elif c.position.distance_to(player.position) < 25:
-		sfx_hit.volume_db = -8
-		sfx_hit.play()
-		sfx_hit.volume_db = 0
+	elif c.position.distance_to(player.position) < 25 and Game.sound_on:
+		Game.sfx("drop", -10)
 
 
 # ---------------------------------------------------------------- end / pause
@@ -790,6 +808,7 @@ func _player_finished() -> void:
 	player.item = ""
 	var place := player.place
 	Game.record_result(Game.track_index, place)
+	Game.sfx("win" if place == 1 else "finish", -2)
 	lbl_count.text = ""
 	flash_message("FINISH!", 2.0)
 	get_tree().create_timer(1.8).timeout.connect(_show_results)
@@ -828,6 +847,9 @@ func _show_results() -> void:
 		l.text = "%s   %s" % [Game.place_text(i + 1), c.display_name]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vb.add_child(l)
+	if Game.cup_active:
+		_cup_results(vb, order)
+		return
 	var unlocked_next := player.place <= 3 and Game.track_index + 1 < Game.TRACKS.size()
 	var info := _label(22, Color(0.8, 0.8, 1.0))
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -846,6 +868,84 @@ func _show_results() -> void:
 		Game.rate_asks += 1
 		Game.save_data()
 		get_tree().create_timer(0.9).timeout.connect(func(): _show_rate(layer))
+
+
+func _cup_results(vb: VBoxContainer, order: Array[Car]) -> void:
+	for i in order.size():
+		var nm: String = order[i].display_name
+		Game.cup_points[nm] = int(Game.cup_points.get(nm, 0)) + Game.CUP_POINTS[mini(i, 5)]
+	Game.cup_round += 1
+	var last := Game.cup_round >= Game.TRACKS.size()
+	var h := _label(30, Color(1, 0.85, 0.3))
+	h.text = "CUP STANDINGS  (race %d/%d)" % [Game.cup_round, Game.TRACKS.size()]
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(h)
+	# replace the per-race list with the cup table
+	for ch in vb.get_children():
+		if ch is Label and ch != h and vb.get_child(0) != ch:
+			ch.queue_free()
+	vb.move_child(h, 1)
+	var st := Game.cup_standings()
+	for i in st.size():
+		var l := _label(26, Color(1, 0.9, 0.3) if st[i][0] == "YOU" else Color.WHITE)
+		l.text = "%s   %s   %d pts" % [Game.place_text(i + 1), st[i][0], st[i][1]]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vb.add_child(l)
+	var hb := HBoxContainer.new()
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.add_theme_constant_override("separation", 16)
+	vb.add_child(hb)
+	if last:
+		var my_rank := 0
+		for i in st.size():
+			if st[i][0] == "YOU":
+				my_rank = i + 1
+		Game.cup_active = false
+		hb.add_child(make_button("FINISH", func(): _show_cup_trophy(my_rank), Color(0.35, 0.75, 0.1)))
+	else:
+		hb.add_child(make_button("QUIT CUP", func():
+			Game.cup_active = false
+			exit_to_menu.emit(), Color(0.45, 0.2, 0.8)))
+		hb.add_child(make_button("NEXT RACE", func(): restart.emit(Game.cup_round), Color(0.35, 0.75, 0.1)))
+
+
+func _show_cup_trophy(rank: int) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 7
+	add_child(layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0.05, 0.02, 0.15, 0.92)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dim)
+	var panel := _panel(Vector2(620, 520))
+	layer.add_child(panel)
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 14)
+	panel.add_child(vb)
+	var cup_tex := "res://ui/cup_%d.png" % clampi(rank, 1, 3)
+	if rank <= 3 and ResourceLoader.exists(cup_tex):
+		var tr := TextureRect.new()
+		tr.texture = load(cup_tex)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(240, 240)
+		vb.add_child(tr)
+	var t := _label(54, Color(1, 0.85, 0.2))
+	t.text = "CHAMPION!" if rank == 1 else ("%s IN THE CUP" % Game.place_text(rank).to_upper())
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(t)
+	Game.sfx("win" if rank == 1 else "finish", 0)
+	FX.burst(self, player.position + Vector3.UP * 2, FX.TEX_STAR, Color(1, 0.9, 0.4), 40, 1.2, 9.0, 1.2)
+	var hb := HBoxContainer.new()
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_child(hb)
+	hb.add_child(make_button("MENU", func(): exit_to_menu.emit(), Color(0.45, 0.2, 0.8)))
+	if rank == 1 and not Game.rated and Game.rate_asks < 3:
+		Game.rate_asks += 1
+		Game.save_data()
+		get_tree().create_timer(1.2).timeout.connect(func(): _show_rate(layer))
 
 
 func _show_rate(layer: CanvasLayer) -> void:
@@ -921,6 +1021,7 @@ static func make_button(text: String, cb: Callable, col: Color) -> Button:
 		sb.border_color = Color(1, 1, 1, 0.8)
 		sb.set_border_width_all(3)
 		b.add_theme_stylebox_override(st, sb)
+	b.pressed.connect(func(): Game.sfx("click", -6))
 	b.pressed.connect(cb)
 	return b
 

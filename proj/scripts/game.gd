@@ -36,12 +36,88 @@ var track_index := 0
 var unlocked := 5   # all tracks open for testing
 var best := {}          # track index (String) -> best place
 var rated := false
+var music_on := true
+var sound_on := true
+
+# ---- championship cup ----
+const CUP_POINTS := [10, 8, 6, 4, 2, 1]
+var cup_active := false
+var cup_round := 0
+var cup_points := {}          # name -> points
+var cup_ai := []              # [{name, model}] fixed rivals for the whole cup
+
+var _music: AudioStreamPlayer
+var _sfx_pool: Array[AudioStreamPlayer] = []
+var _sfx_cache := {}
 var rate_asks := 0
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input()
 	load_data()
+	for i in 8:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_sfx_pool.append(p)
+	_music = AudioStreamPlayer.new()
+	_music.volume_db = -8
+	add_child(_music)
+	if ResourceLoader.exists("res://audio/music.ogg"):
+		var m: AudioStream = load("res://audio/music.ogg")
+		if m is AudioStreamOggVorbis:
+			(m as AudioStreamOggVorbis).loop = true
+		elif m is AudioStreamMP3:
+			(m as AudioStreamMP3).loop = true
+		_music.stream = m
+	update_music()
+
+
+func update_music() -> void:
+	if _music.stream == null:
+		return
+	if music_on and not _music.playing:
+		_music.play()
+	elif not music_on and _music.playing:
+		_music.stop()
+
+
+## Play a short sound effect from res://audio/<name>.ogg
+func sfx(name: String, volume_db := 0.0, pitch := 1.0) -> void:
+	if not sound_on:
+		return
+	if not _sfx_cache.has(name):
+		_sfx_cache[name] = load("res://audio/%s.ogg" % name)
+	for p in _sfx_pool:
+		if not p.playing:
+			p.stream = _sfx_cache[name]
+			p.volume_db = volume_db
+			p.pitch_scale = pitch
+			p.play()
+			return
+
+
+func start_cup() -> void:
+	cup_active = true
+	cup_round = 0
+	cup_points = {"YOU": 0}
+	cup_ai = []
+	var names := ["Bolt", "Zoomy", "Turbo", "Sparky", "Dash", "Rusty", "Nitro"]
+	names.shuffle()
+	var models := range(CARS.size())
+	models.shuffle()
+	for k in 5:
+		cup_ai.append({"name": names[k], "model": models[k % models.size()]})
+		cup_points[names[k]] = 0
+	track_index = 0
+
+
+func cup_standings() -> Array:
+	var arr := []
+	for n in cup_points:
+		arr.append([n, cup_points[n]])
+	arr.sort_custom(func(a, b): return a[1] > b[1])
+	return arr
 
 
 func _setup_input() -> void:
@@ -73,6 +149,8 @@ func load_data() -> void:
 	best = cf.get_value("game", "best", {})
 	rated = bool(cf.get_value("game", "rated", false))
 	rate_asks = int(cf.get_value("game", "rate_asks", 0))
+	music_on = bool(cf.get_value("game", "music_on", true))
+	sound_on = bool(cf.get_value("game", "sound_on", true))
 	car_index = clampi(car_index, 0, CARS.size() - 1)
 	unlocked = TRACKS.size()
 	track_index = clampi(track_index, 0, unlocked - 1)
@@ -86,6 +164,8 @@ func save_data() -> void:
 	cf.set_value("game", "best", best)
 	cf.set_value("game", "rated", rated)
 	cf.set_value("game", "rate_asks", rate_asks)
+	cf.set_value("game", "music_on", music_on)
+	cf.set_value("game", "sound_on", sound_on)
 	cf.save(SAVE_PATH)
 
 
