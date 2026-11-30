@@ -17,6 +17,10 @@ func _ready() -> void:
 func _autotest(args: PackedStringArray) -> void:
 	var out := "/tmp/ctc"
 	DirAccess.make_dir_recursive_absolute(out)
+	for a in args:
+		if a.begins_with("--car="):
+			Game.car_index = int(a.substr(6))
+			show_menu()
 	await get_tree().create_timer(1.5).timeout
 	get_viewport().get_texture().get_image().save_png(out + "/menu.png")
 	var ti := 0

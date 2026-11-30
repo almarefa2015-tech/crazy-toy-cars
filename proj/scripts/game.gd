@@ -12,6 +12,7 @@ const CARS := [
 	{"name": "Sand Buggy", "model": "res://models/ai/yellow.glb"},
 	{"name": "Purple Flame", "model": "res://models/ai/purple.glb", "yaw": 90.0},
 	{"name": "Orange Rally", "model": "res://models/ai/orange.glb", "yaw": 90.0},
+	{"name": "Toy Tank", "model": "res://models/ai/tank.glb", "yaw": -90.0},
 ]
 
 const TRACKS := [
