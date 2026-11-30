@@ -43,6 +43,8 @@ func _setup_input() -> void:
 		"fire": [KEY_SPACE, KEY_W, KEY_UP],
 		"brake": [KEY_S, KEY_DOWN],
 		"pause": [KEY_ESCAPE, KEY_P],
+		"swap1": [KEY_1],
+		"swap2": [KEY_2],
 	}
 	for action in map:
 		if not InputMap.has_action(action):

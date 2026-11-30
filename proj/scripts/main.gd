@@ -55,6 +55,7 @@ func _autotest(args: PackedStringArray) -> void:
 				r.player.position += r.player.heading() * -6.0
 			"give":
 				r.player.item = "rocket"
+				r.bag.append("oil"); r.bag.append("nails"); r._refresh_bag()
 			"finish":
 				r.player.lap = Game.LAPS + 1
 		get_viewport().get_texture().get_image().save_png(out + "/shot_%02d_%s.png" % [k, sdef[1]])

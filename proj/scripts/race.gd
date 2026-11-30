@@ -35,6 +35,8 @@ var mirror_cam: Camera3D
 var item_holder: Node3D
 var item_panel: Control
 var fire_icon: Sprite2D
+var bag: Array[String] = []          # extra weapons the player carries
+var bag_buttons: Array[TouchScreenButton] = []
 var weapon_label: Label
 const WEAPON_ICONS := {
 	"rocket": preload("res://ui/w_rocket.png"),
@@ -327,6 +329,15 @@ func _build_hud() -> void:
 	fire_icon.position = Vector2(128, 128)
 	fire_btn.add_child(fire_icon)
 	controls.add_child(fire_btn)
+	for k in 2:
+		var sb2 := _touch_button("res://ui/btn_fire.png", "swap%d" % (k + 1), Vector2.ZERO, 0.42)
+		var ic := Sprite2D.new()
+		ic.position = Vector2(128, 128)
+		ic.scale = Vector2.ONE * 0.55
+		sb2.add_child(ic)
+		sb2.visible = false
+		hud.add_child(sb2)
+		bag_buttons.append(sb2)
 	weapon_label = _label(26, Color(1, 0.9, 0.3))
 	weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	weapon_label.size = Vector2(240, 36)
@@ -349,8 +360,34 @@ func _layout_controls() -> void:
 	var fs := fire.texture_normal.get_size() * fire.scale
 	fire.position = Vector2(vs.x - fs.x - 40, vs.y - fs.y - 60)
 	weapon_label.position = Vector2(fire.position.x + fs.x * 0.5 - 120, vs.y - 56)
+	for k in bag_buttons.size():
+		var bs := bag_buttons[k].texture_normal.get_size() * bag_buttons[k].scale
+		bag_buttons[k].position = Vector2(fire.position.x - bs.x - 14, fire.position.y + fs.y - (k + 1) * (bs.y + 10))
 	var ps := pau.texture_normal.get_size() * pau.scale
 	pau.position = Vector2(vs.x - ps.x - 24, 20)
+
+
+func _refresh_bag() -> void:
+	for k in bag_buttons.size():
+		var b := bag_buttons[k]
+		if k < bag.size():
+			b.visible = true
+			(b.get_child(0) as Sprite2D).texture = WEAPON_ICONS[bag[k]]
+		else:
+			b.visible = false
+
+
+## Swap the active weapon with the one in bag slot k.
+func swap_weapon(k: int) -> void:
+	if k >= bag.size() or player.finished:
+		return
+	var cur := player.item
+	player.item = bag[k]
+	if cur == "":
+		bag.remove_at(k)
+	else:
+		bag[k] = cur
+	_refresh_bag()
 
 
 func _show_item_preview(item: String) -> void:
@@ -369,7 +406,7 @@ func _show_item_preview(item: String) -> void:
 		fire_btn.modulate = Color(1, 1, 1, 1)
 		fire_icon.scale *= 0.3
 		fire_icon.create_tween().tween_property(fire_icon, "scale", Vector2.ONE * (140.0 / 256.0), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		flash_message("GOT " + ITEM_NAMES[item] + "!", 1.2)
+
 	for ch in item_holder.get_children():
 		ch.queue_free()
 	lbl_item.text = ITEM_NAMES.get(item, "")
@@ -437,6 +474,10 @@ func _physics_process(dt: float) -> void:
 		player.brake = Input.is_action_pressed("brake")
 		if racing and Input.is_action_just_pressed("fire"):
 			use_item(player)
+		if Input.is_action_just_pressed("swap1"):
+			swap_weapon(0)
+		if Input.is_action_just_pressed("swap2"):
+			swap_weapon(1)
 
 	# AI
 	for i in ranking.size():
@@ -534,9 +575,16 @@ func _update_boxes(dt: float) -> void:
 				b["node"].visible = false
 				b["timer"] = 3.0
 				FX.burst(self, b["pos"] + Vector3.UP * 0.8, FX.TEX_STAR, Color(1, 0.9, 0.4), 14, 0.8, 6.0, 0.5)
-				if c.item == "" and not c.finished:
-					c.item = _roll_item(c)
-					c.item_timer = rng.randf_range(0.8, 3.0)
+				if not c.finished:
+					if c.item == "":
+						c.item = _roll_item(c)
+						c.item_timer = rng.randf_range(0.8, 3.0)
+						if c == player:
+							flash_message("GOT " + ITEM_NAMES[c.item] + "!", 1.2)
+					elif c == player and bag.size() < 2:
+						bag.append(_roll_item(c))
+						flash_message("GOT " + ITEM_NAMES[bag[-1]] + "!", 1.2)
+						_refresh_bag()
 				break
 
 
@@ -559,6 +607,10 @@ func use_item(c: Car) -> void:
 			flash_message("NO CAR AHEAD!", 0.8)
 		return
 	c.item = ""
+	if c == player and bag.size() > 0:
+		c.item = bag.pop_front()
+		_shown_item = "-"
+		_refresh_bag()
 	match it:
 		"rocket":
 			var target: Car = _car_ahead(c, 60.0)
