@@ -5,9 +5,9 @@ signal exit_to_menu
 signal restart(track_index: int)
 
 const NUM_CARS := 6
-const ITEMS := ["rocket", "nails", "oil", "zap", "gum", "water", "ice", "nitro", "shield"]
+const ITEMS := ["rocket", "nails", "oil", "zap", "gum", "water", "ice", "nitro", "shield", "hammer"]
 const ITEM_NAMES := {"rocket": "ROCKET", "nails": "NAILS", "oil": "OIL SLICK", "zap": "ZAPPER",
-	"gum": "BUBBLE GUM", "water": "WATER BALLOON", "ice": "FREEZE RAY", "nitro": "NITRO", "shield": "SHIELD"}
+	"gum": "BUBBLE GUM", "water": "WATER BALLOON", "ice": "FREEZE RAY", "nitro": "NITRO", "shield": "SHIELD", "hammer": "BIG HAMMER"}
 const AI_NAMES := ["Bolt", "Zoomy", "Turbo", "Sparky", "Dash", "Rusty", "Nitro"]
 
 var track: Track
@@ -49,6 +49,7 @@ const WEAPON_ICONS := {
 	"ice": preload("res://ui/w_ice.png"),
 	"nitro": preload("res://ui/w_nitro.png"),
 	"shield": preload("res://ui/w_shield.png"),
+	"hammer": preload("res://ui/w_hammer.png"),
 }
 var pause_layer: CanvasLayer
 var engine: AudioStreamPlayer
@@ -617,7 +618,7 @@ func _roll_item(c: Car) -> String:
 		var front := ["nails", "oil", "gum", "shield"]
 		return front[rng.randi() % front.size()]
 	if rank >= 3:
-		var back := ["rocket", "zap", "water", "ice", "nitro", "nitro", "rocket", "water"]
+		var back := ["rocket", "zap", "water", "ice", "nitro", "nitro", "rocket", "water", "hammer"]
 		return back[rng.randi() % back.size()]
 	return ITEMS[rng.randi() % ITEMS.size()]
 
@@ -631,6 +632,10 @@ func use_item(c: Car) -> void:
 		if c == player:
 			flash_message("NO CAR AHEAD!", 0.8)
 		return
+	if it == "hammer" and _cars_near(c, HAMMER_RANGE).is_empty():
+		if c == player:
+			flash_message("GET CLOSER!", 0.8)
+		return
 	c.item = ""
 	if c == player and bag.size() > 0:
 		c.item = bag.pop_front()
@@ -638,7 +643,7 @@ func use_item(c: Car) -> void:
 		_refresh_bag()
 	var near := c == player or c.position.distance_to(player.position) < 30.0
 	if near:
-		var snd := {"rocket": "launch", "water": "launch", "ice": "freeze", "zap": "zap", "nitro": "nitro", "shield": "shield", "nails": "drop", "oil": "drop", "gum": "gum"}
+		var snd := {"rocket": "launch", "water": "launch", "ice": "freeze", "zap": "zap", "nitro": "nitro", "shield": "shield", "nails": "drop", "oil": "drop", "gum": "gum", "hammer": "launch"}
 		Game.sfx(snd.get(it, "drop"), -3 if c == player else -10)
 	match it:
 		"rocket":
@@ -661,6 +666,17 @@ func use_item(c: Car) -> void:
 				FX.ice_beam(self, c.position, target.position)
 				if target.hit("ice"):
 					_on_car_hit(target, "FROZEN!")
+		"hammer":
+			for o in _cars_near(c, HAMMER_RANGE):
+				var tgt: Car = o
+				FX.hammer_slam(tgt, func():
+					if not is_instance_valid(tgt):
+						return
+					if tgt == player or tgt.position.distance_to(player.position) < 30.0:
+						Game.sfx("boom", -4)
+					FX.burst(self, tgt.position + Vector3.UP * 0.5, FX.TEX_STAR, Color(1, 0.9, 0.3), 20, 1.0, 6.0, 0.6)
+					if tgt.hit("hammer"):
+						_on_car_hit(tgt, "BONK!"))
 		"nitro":
 			c.boost = 3.0
 			if c == player:
@@ -695,6 +711,17 @@ func use_item(c: Car) -> void:
 					_on_car_hit(target, "ZAPPED!")
 			else:
 				FX.burst(self, c.position + Vector3.UP, FX.TEX_SPARK, Color(0.5, 0.85, 1.0), 16, 1.2, 4.0, 0.5)
+
+
+const HAMMER_RANGE := 9.0
+
+## All other racing cars within dist metres (any direction).
+func _cars_near(c: Car, dist: float) -> Array:
+	var out := []
+	for o in cars:
+		if o != c and not o.finished and o.position.distance_to(c.position) < dist:
+			out.append(o)
+	return out
 
 
 ## Nearest car ahead on the track (by race progress) within max_dist metres.

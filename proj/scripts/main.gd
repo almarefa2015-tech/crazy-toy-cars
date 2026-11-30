@@ -34,7 +34,9 @@ func _autotest(args: PackedStringArray) -> void:
 		r.player.ai = true
 	var shots := [[4.5, ""], [2.0, "rocket"], [0.25, ""], [0.5, "nails"], [0.7, ""], [1.0, ""], [1.0, "zap"], [0.15, ""], [3.0, "oil"], [0.3, ""], [6.0, "finish"], [3.5, ""], [1.5, ""]]
 	if args.has("--fx"):
-		if args.has("--new"):
+		if args.has("--hammer"):
+			shots = [[4.5, "freeze"], [0.3, "hammer"], [0.12, ""], [0.12, ""], [0.25, ""], [0.5, ""], [0.8, ""]]
+		elif args.has("--new"):
 			shots = [[4.5, "freeze"], [0.3, "shield"], [0.4, ""], [0.3, "water"], [0.35, ""], [0.4, ""], [0.8, "ice"], [0.4, ""], [3.5, "gum"], [0.6, ""], [0.5, "nitro"], [0.6, ""]]
 		else:
 			shots = [[4.5, "freeze"], [0.5, "give"], [0.6, ""], [0.1, "rocket"], [0.1, ""], [0.1, ""], [0.15, ""], [0.3, ""], [0.3, "nails"], [0.25, ""], [0.3, ""], [0.5, ""], [0.8, ""], [0.5, ""], [0.6, "oil"], [0.5, "zap"], [0.1, ""]]
@@ -63,7 +65,7 @@ func _autotest(args: PackedStringArray) -> void:
 			"give":
 				r.player.item = "rocket"
 				r.bag.append("oil"); r.bag.append("nails"); r._refresh_bag()
-			"water", "ice", "nitro", "shield", "gum":
+			"water", "ice", "nitro", "shield", "gum", "hammer":
 				r.player.item = sdef[1]; r.use_item(r.player)
 			"finish":
 				r.player.lap = Game.LAPS + 1

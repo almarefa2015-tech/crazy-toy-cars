@@ -13,6 +13,7 @@ const NAILS_TEX := preload("res://fx/nails_decal.png")
 const OIL_TEX := preload("res://fx/oil_decal.png")
 const GUM_TEX := preload("res://fx/gum_decal.png")
 const BALLOON_TEX := preload("res://fx/water_balloon.png")
+const HAMMER_TEX := preload("res://fx/hammer.png")
 const ROCKET_MODEL := preload("res://models/ai/rocket.glb")
 
 
@@ -208,3 +209,24 @@ static func make_zap_icon() -> Node3D:
 	g.position.z = -0.1
 	n.add_child(g)
 	return n
+
+
+## Big toy hammer drops onto a car (attached to it so it follows), then fades.
+static func hammer_slam(target: Node3D, on_hit: Callable) -> void:
+	var sp := Sprite3D.new()
+	sp.texture = HAMMER_TEX
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.pixel_size = 3.2 / 512.0
+	sp.shaded = false
+	sp.no_depth_test = true
+	sp.render_priority = 5
+	target.add_child(sp)
+	sp.position = Vector3.UP * 7.0
+	var tw := sp.create_tween()
+	tw.tween_property(sp, "position", Vector3.UP * 2.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(on_hit)
+	tw.tween_property(sp, "scale", Vector3(1.25, 0.75, 1.0), 0.08)
+	tw.tween_property(sp, "scale", Vector3.ONE, 0.12)
+	tw.tween_interval(0.25)
+	tw.tween_property(sp, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(sp.queue_free)

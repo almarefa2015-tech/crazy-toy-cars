@@ -233,6 +233,8 @@ func think(dt: float, rank_ahead: Car, rank_behind: Car) -> void:
 					use = rank_ahead != null and rank_ahead.position.distance_to(position) < 35.0
 				"nitro", "shield":
 					use = true
+				"hammer":
+					use = (rank_ahead != null and rank_ahead.position.distance_to(position) < 8.0) or (rank_behind != null and rank_behind.position.distance_to(position) < 8.0)
 				"nails", "oil", "gum":
 					use = rank_behind != null and rank_behind.position.distance_to(position) < 18.0
 			if use or item_timer < -6.0:
