@@ -11,6 +11,8 @@ const TEX_GLOW := preload("res://fx/circle_05.png")
 
 const NAILS_TEX := preload("res://fx/nails_decal.png")
 const OIL_TEX := preload("res://fx/oil_decal.png")
+const GUM_TEX := preload("res://fx/gum_decal.png")
+const BALLOON_TEX := preload("res://fx/water_balloon.png")
 const ROCKET_MODEL := preload("res://models/ai/rocket.glb")
 
 
@@ -144,6 +146,50 @@ static func make_oil() -> Node3D:
 	mi.rotation.y = randf() * TAU
 	n.add_child(mi)
 	return n
+
+
+static func make_gum() -> Node3D:
+	## Khaled's bubble-gum art laid flat on the road.
+	var n := Node3D.new()
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(3.0, 3.0)
+	q.orientation = PlaneMesh.FACE_Y
+	mi.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = GUM_TEX
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.material_override = m
+	mi.position.y = 0.05
+	mi.rotation.y = randf() * TAU
+	n.add_child(mi)
+	return n
+
+
+static func make_water_balloon() -> Node3D:
+	var n := Node3D.new()
+	var sp := Sprite3D.new()
+	sp.texture = BALLOON_TEX
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.pixel_size = 1.1 / 256.0
+	sp.shaded = false
+	n.add_child(sp)
+	return n
+
+
+static func splash(parent: Node, pos: Vector3) -> void:
+	burst(parent, pos + Vector3.UP * 0.5, TEX_GLOW, Color(0.45, 0.75, 1.0, 0.9), 26, 0.8, 7.0, 0.7, false, -9.0)
+	burst(parent, pos + Vector3.UP * 0.5, TEX_SMOKE, Color(0.8, 0.92, 1.0, 0.8), 10, 2.4, 3.0, 0.7, false)
+
+
+static func ice_beam(parent: Node, a: Vector3, b: Vector3) -> void:
+	var count := maxi(3, int(a.distance_to(b) / 2.0))
+	for i in count:
+		var t := (i + 1.0) / (count + 1.0)
+		burst(parent, a.lerp(b, t) + Vector3.UP * 1.0, TEX_STAR, Color(0.7, 0.92, 1.0), 3, 0.9, 1.0, 0.5)
+	burst(parent, b + Vector3.UP * 1.0, TEX_STAR, Color(0.75, 0.95, 1.0), 24, 1.2, 6.0, 0.8)
+	burst(parent, b + Vector3.UP * 1.0, TEX_GLOW, Color(0.6, 0.85, 1.0), 6, 3.0, 1.0, 0.6)
 
 
 static func make_zap_icon() -> Node3D:

@@ -23,7 +23,12 @@ static func _v3(v: Vector2i) -> Vector3:
 	return Vector3(v.x, 0, v.y)
 
 
-func build(moves_in: String, seed_value: int) -> void:
+var theme: Dictionary = {}
+var _themed_mat_cache := {}
+
+
+func build(moves_in: String, seed_value: int, theme_in: Dictionary = {}) -> void:
+	theme = theme_in
 	var n := moves_in.length()
 	var start := 0
 	for i in n:
@@ -61,6 +66,8 @@ func build(moves_in: String, seed_value: int) -> void:
 		tile.position = centre
 		tile.rotation.y = rot
 		add_child(tile)
+		if theme.has("grass"):
+			_retint(tile)
 
 		# centre-line points from entry edge towards exit edge (exit excluded)
 		var p_in := centre + _v3(side_prev) * TILE * 0.5
@@ -101,6 +108,41 @@ func build(moves_in: String, seed_value: int) -> void:
 		item_spots.append(samples[idx])
 
 
+## Recolour the green grass parts of Kenney track tiles to the theme colour.
+func _retint(n: Node) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		for sidx in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(sidx)
+			if mat is StandardMaterial3D and mat.albedo_texture != null:
+				if not _themed_mat_cache.has(mat):
+					var m2: StandardMaterial3D = mat.duplicate()
+					m2.albedo_texture = _themed_colormap(mat.albedo_texture)
+					_themed_mat_cache[mat] = m2
+				mi.set_surface_override_material(sidx, _themed_mat_cache[mat])
+	for c in n.get_children():
+		_retint(c)
+
+
+var _cmap_cache: Texture2D
+func _themed_colormap(src: Texture2D) -> Texture2D:
+	if _cmap_cache != null:
+		return _cmap_cache
+	var img := src.get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var target: Color = theme["grass"]
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.g > c.r + 0.12 and c.g > c.b + 0.02:
+				var l := c.get_luminance() / 0.6
+				img.set_pixel(x, y, Color(target.r * l, target.g * l, target.b * l, c.a).clamp())
+	_cmap_cache = ImageTexture.create_from_image(img)
+	return _cmap_cache
+
+
 func right_at(i: int) -> Vector3:
 	return tangents[posmod(i, N)].cross(Vector3.UP)
 
@@ -127,10 +169,29 @@ func _build_scenery(seed_value: int) -> void:
 		used[c] = true
 		mn = Vector2i(mini(mn.x, c.x), mini(mn.y, c.y))
 		mx = Vector2i(maxi(mx.x, c.x), maxi(mx.y, c.y))
+	var themed := theme.has("props")
+	var prop_tex: Array = []
+	if themed:
+		for pth in theme["props"]:
+			prop_tex.append(load(pth))
 	for x in range(mn.x - 2, mx.x + 3):
 		for z in range(mn.y - 2, mx.y + 3):
 			var cell := Vector2i(x, z)
 			if used.has(cell):
+				continue
+			if themed:
+				for k in rng.randi_range(1, 3):
+					var tex: Texture2D = prop_tex[rng.randi() % prop_tex.size()]
+					var sp := Sprite3D.new()
+					sp.texture = tex
+					sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+					sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+					sp.shaded = false
+					var h := rng.randf_range(3.5, 7.5)
+					sp.pixel_size = h / float(tex.get_height())
+					sp.offset = Vector2(0, tex.get_height() * 0.5)
+					sp.position = _v3(cell) * TILE + Vector3(rng.randf_range(-3.5, 3.5), 0, rng.randf_range(-3.5, 3.5))
+					add_child(sp)
 				continue
 			var r := rng.randf()
 			var scene: PackedScene = _deco[0] if r < 0.55 else (_deco[1] if r < 0.9 else _deco[2])
@@ -146,6 +207,11 @@ func _build_scenery(seed_value: int) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.2, 0.62, 0.5)
 	mat.roughness = 1.0
+	if theme.has("ground_tex"):
+		mat.albedo_color = Color.WHITE
+		mat.albedo_texture = load(theme["ground_tex"])
+		mat.uv1_scale = Vector3(60, 60, 1)
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	ground.material_override = mat
 	ground.position = Vector3((mn.x + mx.x) * TILE * 0.5, -0.02, (mn.y + mx.y) * TILE * 0.5)
 	add_child(ground)

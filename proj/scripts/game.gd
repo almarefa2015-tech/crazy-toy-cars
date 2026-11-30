@@ -21,11 +21,19 @@ const TRACKS := [
 		"sky_top": Color(0.45, 0.4, 0.95), "sky_horizon": Color(1.0, 0.75, 0.6), "sun": 1.15, "sun_color": Color(1, 0.85, 0.7), "sun_angle": -30.0, "ai_speed": 0.97},
 	{"name": "Dusk Speedway", "moves": "RRRRRRRRDDDDDLLLUULLLDDDDLLUUUUUUU", "seed": 37,
 		"sky_top": Color(0.15, 0.12, 0.4), "sky_horizon": Color(0.95, 0.45, 0.45), "sun": 0.9, "sun_color": Color(1, 0.7, 0.55), "sun_angle": -22.0, "ai_speed": 1.0},
+	{"name": "Candy Land", "moves": "RRRRRDDDLLDDDRRRDDLLLLLLLUUUUUUUUR", "seed": 51, "theme": "candy",
+		"sky_top": Color(0.85, 0.6, 0.9), "sky_horizon": Color(1.0, 0.8, 0.9), "sun": 1.2, "sun_color": Color(1, 0.95, 0.95), "sun_angle": -45.0, "ai_speed": 1.0,
+		"sky_tex": "res://art/candy_sky.jpg", "ground_tex": "res://art/candy_ground.jpg", "grass": Color(1.0, 0.62, 0.78),
+		"props": ["res://art/candy_lollipop.png", "res://art/candy_cupcake.png", "res://art/candy_cane.png", "res://art/candy_bear.png"]},
+	{"name": "Snow Mountain", "moves": "RRRRRRRDDLLLLDDRRRRDDLLLLLLLLUUUUUUR", "seed": 63, "theme": "snow",
+		"sky_top": Color(0.5, 0.75, 1.0), "sky_horizon": Color(0.85, 0.92, 1.0), "sun": 1.1, "sun_color": Color(1, 1, 1), "sun_angle": -40.0, "ai_speed": 1.03,
+		"sky_tex": "res://art/snow_sky.jpg", "ground_tex": "res://art/snow_ground.jpg", "grass": Color(0.9, 0.95, 1.0),
+		"props": ["res://art/snow_tree.png", "res://art/snow_tree.png", "res://art/snow_man.png", "res://art/snow_igloo.png", "res://art/snow_crystal.png"]},
 ]
 
 var car_index := 0
 var track_index := 0
-var unlocked := 1
+var unlocked := 5   # all tracks open for testing
 var best := {}          # track index (String) -> best place
 var rated := false
 var rate_asks := 0
@@ -66,7 +74,7 @@ func load_data() -> void:
 	rated = bool(cf.get_value("game", "rated", false))
 	rate_asks = int(cf.get_value("game", "rate_asks", 0))
 	car_index = clampi(car_index, 0, CARS.size() - 1)
-	unlocked = clampi(unlocked, 1, TRACKS.size())
+	unlocked = TRACKS.size()
 	track_index = clampi(track_index, 0, unlocked - 1)
 
 

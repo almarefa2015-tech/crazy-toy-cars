@@ -35,6 +35,12 @@ var lane := 0.0
 var lane_timer := 0.0
 var item_timer := 0.0
 
+var shield := 0.0           # seconds of bubble protection left
+var boost := 0.0            # seconds of nitro left
+var _shield_sprite: Sprite3D
+var _ice_sprite: Sprite3D
+var _boost_puff := 0.0
+
 var pivot: Node3D            # rotates for flips
 var model: Node3D
 var height := 0.8
@@ -47,6 +53,24 @@ func setup(model_path: String) -> void:
 	model = Game.make_car_model(model_path, 2.1)
 	pivot.add_child(model)
 	height = 1.2
+	_shield_sprite = Sprite3D.new()
+	_shield_sprite.texture = preload("res://fx/shield_bubble.png")
+	_shield_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_shield_sprite.pixel_size = 3.4 / 512.0
+	_shield_sprite.modulate = Color(1, 1, 1, 0.7)
+	_shield_sprite.shaded = false
+	_shield_sprite.position.y = 0.9
+	_shield_sprite.visible = false
+	add_child(_shield_sprite)
+	_ice_sprite = Sprite3D.new()
+	_ice_sprite.texture = preload("res://fx/ice_cube.png")
+	_ice_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	_ice_sprite.pixel_size = 3.2 / 512.0
+	_ice_sprite.modulate = Color(1, 1, 1, 0.85)
+	_ice_sprite.shaded = false
+	_ice_sprite.position.y = 1.4
+	_ice_sprite.visible = false
+	add_child(_ice_sprite)
 	pivot.position.y = height * 0.5
 	model.position.y = -height * 0.5
 	lane = randf_range(-1.8, 1.8)
@@ -67,9 +91,25 @@ func is_stunned() -> bool:
 
 ## Called when a weapon hits the car. Returns true if the hit counted.
 func hit(kind: String) -> bool:
+	if shield > 0.0:
+		shield = 0.0
+		_shield_sprite.visible = false
+		FX.burst(race, position + Vector3.UP, FX.TEX_STAR, Color(1, 0.9, 1.0), 18, 0.9, 7.0, 0.6)
+		return false
 	if stun > 0.0 or invuln > 0.0:
 		return false
 	stun = STUN_TIME
+	if kind == "gum" or kind == "ice":
+		# no flip: stuck in gum / frozen in an ice cube
+		if kind == "ice":
+			_ice_sprite.visible = true
+			_ice_sprite.scale = Vector3.ONE * 0.3
+			create_tween().tween_property(_ice_sprite, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		else:
+			var tw0 := create_tween()
+			tw0.tween_property(pivot, "scale", Vector3(1.15, 0.8, 1.15), 0.2)
+			tw0.tween_property(pivot, "scale", Vector3.ONE, 0.3).set_delay(2.4)
+		return true
 	var base_y := height * 0.5
 	pivot.position = Vector3(0, base_y, 0)
 	pivot.rotation = Vector3.ZERO
@@ -91,12 +131,32 @@ func hit(kind: String) -> bool:
 	return true
 
 
+func activate_shield(t: float) -> void:
+	shield = t
+	_shield_sprite.visible = true
+	_shield_sprite.scale = Vector3.ONE * 0.2
+	create_tween().tween_property(_shield_sprite, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 func step(dt: float, racing: bool) -> void:
+	if shield > 0.0:
+		shield -= dt
+		if shield <= 0.0:
+			_shield_sprite.visible = false
+	if boost > 0.0:
+		boost -= dt
+		_boost_puff -= dt
+		if _boost_puff <= 0.0:
+			_boost_puff = 0.04
+			FX.burst(race, position - heading() * 1.3 + Vector3.UP * 0.5, FX.TEX_FLAME, Color(0.35, 0.6, 1.0), 2, 1.0, 1.5, 0.3)
 	if stun > 0.0:
 		stun -= dt
 		speed = move_toward(speed, 0.0, 40.0 * dt)
 		if stun <= 0.0:
 			invuln = 1.6
+			if _ice_sprite.visible:
+				_ice_sprite.visible = false
+				FX.burst(race, position + Vector3.UP, FX.TEX_STAR, Color(0.7, 0.9, 1.0), 16, 0.8, 6.0, 0.5)
 	else:
 		if invuln > 0.0:
 			invuln -= dt
@@ -105,12 +165,14 @@ func step(dt: float, racing: bool) -> void:
 		else:
 			model.visible = true
 		var target := max_speed if racing else 0.0
+		if boost > 0.0 and racing:
+			target = max_speed * 1.55
 		if brake:
 			target = max_speed * 0.35
 		if speed > target:
 			speed = move_toward(speed, target, accel * 2.5 * dt)
 		else:
-			speed = move_toward(speed, target, accel * dt)
+			speed = move_toward(speed, target, accel * (3.0 if boost > 0.0 else 1.0) * dt)
 		var grip := clampf(absf(speed) / 6.0, 0.0, 1.0)
 		yaw -= steer * TURN_RATE * grip * dt
 
@@ -167,9 +229,11 @@ func think(dt: float, rank_ahead: Car, rank_behind: Car) -> void:
 		if item_timer <= 0.0:
 			var use := false
 			match item:
-				"rocket", "zap":
+				"rocket", "zap", "water", "ice":
 					use = rank_ahead != null and rank_ahead.position.distance_to(position) < 35.0
-				"nails", "oil":
+				"nitro", "shield":
+					use = true
+				"nails", "oil", "gum":
 					use = rank_behind != null and rank_behind.position.distance_to(position) < 18.0
 			if use or item_timer < -6.0:
 				race.use_item(self)

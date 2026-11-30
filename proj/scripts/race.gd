@@ -5,8 +5,9 @@ signal exit_to_menu
 signal restart(track_index: int)
 
 const NUM_CARS := 6
-const ITEMS := ["rocket", "nails", "oil", "zap"]
-const ITEM_NAMES := {"rocket": "ROCKET", "nails": "NAILS", "oil": "OIL SLICK", "zap": "ZAPPER"}
+const ITEMS := ["rocket", "nails", "oil", "zap", "gum", "water", "ice", "nitro", "shield"]
+const ITEM_NAMES := {"rocket": "ROCKET", "nails": "NAILS", "oil": "OIL SLICK", "zap": "ZAPPER",
+	"gum": "BUBBLE GUM", "water": "WATER BALLOON", "ice": "FREEZE RAY", "nitro": "NITRO", "shield": "SHIELD"}
 const AI_NAMES := ["Bolt", "Zoomy", "Turbo", "Sparky", "Dash", "Rusty", "Nitro"]
 
 var track: Track
@@ -43,6 +44,11 @@ const WEAPON_ICONS := {
 	"nails": preload("res://ui/w_nails.png"),
 	"oil": preload("res://ui/w_oil.png"),
 	"zap": preload("res://ui/w_zap.png"),
+	"gum": preload("res://ui/w_gum.png"),
+	"water": preload("res://ui/w_water.png"),
+	"ice": preload("res://ui/w_ice.png"),
+	"nitro": preload("res://ui/w_nitro.png"),
+	"shield": preload("res://ui/w_shield.png"),
 }
 var pause_layer: CanvasLayer
 var engine: AudioStreamPlayer
@@ -60,7 +66,7 @@ func _ready() -> void:
 	_build_environment(tdata)
 	track = Track.new()
 	add_child(track)
-	track.build(tdata["moves"], tdata["seed"])
+	track.build(tdata["moves"], tdata["seed"], tdata)
 	_build_boxes()
 	_build_cars(tdata)
 	_build_camera()
@@ -73,12 +79,17 @@ func _ready() -> void:
 func _build_environment(t: Dictionary) -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = t["sky_top"]
-	sm.sky_horizon_color = t["sky_horizon"]
-	sm.ground_horizon_color = t["sky_horizon"]
-	sm.ground_bottom_color = Color(0.25, 0.45, 0.3)
-	sky.sky_material = sm
+	if t.has("sky_tex"):
+		var pm := PanoramaSkyMaterial.new()
+		pm.panorama = load(t["sky_tex"])
+		sky.sky_material = pm
+	else:
+		var sm := ProceduralSkyMaterial.new()
+		sm.sky_top_color = t["sky_top"]
+		sm.sky_horizon_color = t["sky_horizon"]
+		sm.ground_horizon_color = t["sky_horizon"]
+		sm.ground_bottom_color = Color(0.25, 0.45, 0.3)
+		sky.sky_material = sm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -591,9 +602,11 @@ func _update_boxes(dt: float) -> void:
 func _roll_item(c: Car) -> String:
 	var rank := ranking.find(c)
 	if rank == 0:
-		return ["nails", "oil"][rng.randi() % 2]
+		var front := ["nails", "oil", "gum", "shield"]
+		return front[rng.randi() % front.size()]
 	if rank >= 3:
-		return ["rocket", "rocket", "zap", "zap", "nails", "oil"][rng.randi() % 6]
+		var back := ["rocket", "zap", "water", "ice", "nitro", "nitro", "rocket", "water"]
+		return back[rng.randi() % back.size()]
 	return ITEMS[rng.randi() % ITEMS.size()]
 
 
@@ -602,7 +615,7 @@ func use_item(c: Car) -> void:
 		return
 	var it := c.item
 	var rank := ranking.find(c)
-	if (it == "rocket" or it == "zap") and _car_ahead(c, 60.0) == null:
+	if it in ["rocket", "zap", "water", "ice"] and _car_ahead(c, 60.0) == null:
 		if c == player:
 			flash_message("NO CAR AHEAD!", 0.8)
 		return
@@ -618,9 +631,30 @@ func use_item(c: Car) -> void:
 			add_child(node)
 			var p := c.position + c.heading() * 1.8 + Vector3.UP * 0.7
 			node.position = p
-			rockets.append({"node": node, "pos": p, "dir": c.heading(), "owner": c, "target": target, "life": 4.0, "puff": 0.0})
-		"nails", "oil":
-			var node: Node3D = FX.make_nails(rng) if it == "nails" else FX.make_oil()
+			rockets.append({"node": node, "pos": p, "dir": c.heading(), "owner": c, "target": target, "life": 4.0, "puff": 0.0, "kind": "rocket"})
+		"water":
+			var target: Car = _car_ahead(c, 60.0)
+			var node := FX.make_water_balloon()
+			add_child(node)
+			var p := c.position + c.heading() * 1.8 + Vector3.UP * 1.0
+			node.position = p
+			rockets.append({"node": node, "pos": p, "dir": c.heading(), "owner": c, "target": target, "life": 4.0, "puff": 0.0, "kind": "water"})
+		"ice":
+			var target: Car = _car_ahead(c, 45.0)
+			if target != null:
+				FX.ice_beam(self, c.position, target.position)
+				if target.hit("ice"):
+					_on_car_hit(target, "FROZEN!")
+		"nitro":
+			c.boost = 3.0
+			if c == player:
+				flash_message("TURBO!", 1.0)
+		"shield":
+			c.activate_shield(10.0)
+			if c == player:
+				flash_message("SHIELD ON!", 1.0)
+		"nails", "oil", "gum":
+			var node: Node3D = FX.make_nails(rng) if it == "nails" else (FX.make_oil() if it == "oil" else FX.make_gum())
 			add_child(node)
 			var p := c.position - c.heading() * 2.6
 			p.y = 0.0
@@ -668,12 +702,20 @@ func _update_rockets(dt: float) -> void:
 		if target != null and not target.is_stunned():
 			var want: Vector3 = (target.position + Vector3.UP * 0.7 - r["pos"]).normalized()
 			r["dir"] = (r["dir"] as Vector3).slerp(want, clampf(dt * 3.0, 0, 1)).normalized()
-		r["pos"] += r["dir"] * 34.0 * dt
+		var is_water: bool = r.get("kind", "rocket") == "water"
+		r["pos"] += r["dir"] * (28.0 if is_water else 34.0) * dt
 		var node: Node3D = r["node"]
 		node.position = r["pos"]
-		node.look_at(r["pos"] + r["dir"], Vector3.UP, true)
+		if not is_water:
+			node.look_at(r["pos"] + r["dir"], Vector3.UP, true)
+		else:
+			node.position.y = r["pos"].y + absf(sin(r["life"] * 8.0)) * 0.4
 		r["puff"] -= dt
-		if r["puff"] <= 0.0:
+		if is_water:
+			if r["puff"] <= 0.0:
+				r["puff"] = 0.08
+				FX.burst(self, r["pos"], FX.TEX_GLOW, Color(0.5, 0.8, 1.0, 0.8), 1, 0.4, 0.5, 0.4)
+		elif r["puff"] <= 0.0:
 			r["puff"] = 0.05
 			FX.burst(self, r["pos"] - r["dir"] * 0.9, FX.TEX_SMOKE, Color(1, 1, 1, 0.8), 2, 0.9, 0.5, 0.5, false)
 			FX.burst(self, r["pos"] - r["dir"] * 0.9, FX.TEX_STAR, Color.from_hsv(randf(), 0.7, 1.0), 2, 0.5, 2.5, 0.4)
@@ -682,15 +724,18 @@ func _update_rockets(dt: float) -> void:
 			if c == r["owner"]:
 				continue
 			if c.position.distance_to(r["pos"]) < 1.6:
-				if c.hit("rocket"):
-					_on_car_hit(c, "BOOM!")
+				if c.hit("water" if is_water else "rocket"):
+					_on_car_hit(c, "SPLASH!" if is_water else "BOOM!")
 				done = true
 				break
 		if not done:
 			if absf(_rocket_lateral(r)) > Track.HALF_W + 2.5:
 				done = true
 		if done:
-			FX.explosion(self, r["pos"])
+			if is_water:
+				FX.splash(self, r["pos"])
+			else:
+				FX.explosion(self, r["pos"])
 			node.queue_free()
 			rockets.erase(r)
 
@@ -708,13 +753,13 @@ func _update_hazards(dt: float) -> void:
 		h["life"] -= dt
 		h["safe"] -= dt
 		var gone: bool = h["life"] <= 0.0
-		var radius := 1.5 if h["kind"] == "nails" else 1.9
+		var radius := 1.5 if h["kind"] == "nails" else (1.7 if h["kind"] == "gum" else 1.9)
 		for c in cars:
 			if c == h["owner"] and h["safe"] > 0.0:
 				continue
 			if c.position.distance_to(h["pos"]) < radius:
 				if c.hit(h["kind"]):
-					_on_car_hit(c, "FLAT TIRES!" if h["kind"] == "nails" else "SLIPPED!")
+					_on_car_hit(c, {"nails": "FLAT TIRES!", "oil": "SLIPPED!", "gum": "STUCK!"}[h["kind"]])
 					gone = true
 					break
 		if gone:
