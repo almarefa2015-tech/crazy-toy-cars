@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ctp8ti1yf7ooy"
-path="res://.godot/imported/yellow_textured_mesh.jpg-9b03aaca070a3796765fe97ba6cbc775.ctex"
+uid="uid://dwwwfgaqtxwt8"
+path="res://.godot/imported/orange_0.jpg-48f3db6b4a9fb96117be6c856947bda6.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "b426a8303098924b83bf30c1d9e53f95"
+"md5": "a4f90566283fdfd34c39d1a6987dcb3f"
 }
 
 [deps]
 
-source_file="res://models/ai/yellow_textured_mesh.jpg"
-dest_files=["res://.godot/imported/yellow_textured_mesh.jpg-9b03aaca070a3796765fe97ba6cbc775.ctex"]
+source_file="res://models/ai/orange_0.jpg"
+dest_files=["res://.godot/imported/orange_0.jpg-48f3db6b4a9fb96117be6c856947bda6.ctex"]
 
 [params]
 

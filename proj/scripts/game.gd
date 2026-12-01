@@ -7,12 +7,15 @@ const LAPS := 3
 
 const CARS := [
 	{"name": "Monster Red", "model": "res://models/ai/red.glb"},
-	{"name": "Blue Bolt", "model": "res://models/ai/blue.glb", "yaw": -90.0},
+	{"name": "Blue Bolt", "model": "res://models/ai/blue.glb"},
 	{"name": "Jungle Jeep", "model": "res://models/ai/jeep.glb"},
 	{"name": "Sand Buggy", "model": "res://models/ai/yellow.glb"},
-	{"name": "Purple Flame", "model": "res://models/ai/purple.glb", "yaw": 90.0},
-	{"name": "Orange Rally", "model": "res://models/ai/orange.glb", "yaw": 90.0},
-	{"name": "Toy Tank", "model": "res://models/ai/tank.glb", "yaw": -90.0},
+	{"name": "Purple Flame", "model": "res://models/ai/purple.glb"},
+	{"name": "Orange Rally", "model": "res://models/ai/orange.glb"},
+	{"name": "Toy Tank", "model": "res://models/ai/tank.glb"},
+	{"name": "Robo Racer", "model": "res://models/ai/robot.glb"},
+	{"name": "Rocket Truck", "model": "res://models/ai/rocket_truck.glb"},
+	{"name": "Golden Star", "model": "res://models/ai/gold.glb"},
 ]
 
 const TRACKS := [

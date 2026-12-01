@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://byjfva26osulm"
-path="res://.godot/imported/purple_textured_mesh.jpg-c3bb5d9cdaed352f64e8c194e2881fa4.ctex"
+uid="uid://bxfxojiu5keim"
+path="res://.godot/imported/robot_0.jpg-481cff58f7160ebd7d2def14f0aa7400.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "3c2ce6b95a27a9a5af41d9a2c723b152"
+"md5": "d1e85d9eaa79f434e37d6ce00155b1b4"
 }
 
 [deps]
 
-source_file="res://models/ai/purple_textured_mesh.jpg"
-dest_files=["res://.godot/imported/purple_textured_mesh.jpg-c3bb5d9cdaed352f64e8c194e2881fa4.ctex"]
+source_file="res://models/ai/robot_0.jpg"
+dest_files=["res://.godot/imported/robot_0.jpg-481cff58f7160ebd7d2def14f0aa7400.ctex"]
 
 [params]
 

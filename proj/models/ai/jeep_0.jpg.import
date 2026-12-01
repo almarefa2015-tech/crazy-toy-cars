@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b6q0bkxri6gxm"
-path="res://.godot/imported/rocket_textured_mesh.jpg-f67e4f0e3f186c498a6716708405368b.ctex"
+uid="uid://cuaywb8b66j2g"
+path="res://.godot/imported/jeep_0.jpg-3c3ac2db382367ff4a4c0fc17175cfc6.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "08e60dcfeb89947a25e1ed96b6784d8c"
+"md5": "3537a337d94dc9a97c08d60044fcb445"
 }
 
 [deps]
 
-source_file="res://models/ai/rocket_textured_mesh.jpg"
-dest_files=["res://.godot/imported/rocket_textured_mesh.jpg-f67e4f0e3f186c498a6716708405368b.ctex"]
+source_file="res://models/ai/jeep_0.jpg"
+dest_files=["res://.godot/imported/jeep_0.jpg-3c3ac2db382367ff4a4c0fc17175cfc6.ctex"]
 
 [params]
 
