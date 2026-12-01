@@ -1,5 +1,5 @@
 extends Control
-## Main menu: title art, car picker with 3D preview, track picker.
+## Main menu: live track map, car picker with 3D preview, track picker.
 
 signal start_race
 
@@ -20,15 +20,42 @@ func _ready() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	var art := TextureRect.new()
-	art.texture = load("res://title.jpg")
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.anchor_left = 0.0
-	art.anchor_right = 0.42
-	art.anchor_top = 0.0
-	art.anchor_bottom = 1.0
-	add_child(art)
+	# live 3D map of the selected track, with toy cars driving around it
+	var msvc := SubViewportContainer.new()
+	msvc.stretch = true
+	msvc.anchor_left = 0.0
+	msvc.anchor_right = 0.42
+	msvc.anchor_top = 0.0
+	msvc.anchor_bottom = 1.0
+	add_child(msvc)
+	map_vp = SubViewport.new()
+	map_vp.own_world_3d = true
+	map_vp.msaa_3d = Viewport.MSAA_2X
+	msvc.add_child(map_vp)
+	map_root = Node3D.new()
+	map_vp.add_child(map_root)
+	map_cam = Camera3D.new()
+	map_cam.fov = 45
+	map_vp.add_child(map_cam)
+	var frame := Panel.new()
+	var fs := StyleBoxFlat.new()
+	fs.bg_color = Color(0, 0, 0, 0)
+	fs.border_color = Color(0.75, 1.0, 0.2)
+	fs.set_border_width_all(6)
+	fs.set_corner_radius_all(18)
+	frame.add_theme_stylebox_override("panel", fs)
+	frame.anchor_left = 0.0
+	frame.anchor_right = 0.42
+	frame.anchor_top = 0.0
+	frame.anchor_bottom = 1.0
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(frame)
+	map_title = _label("", 40, Color(1, 0.9, 0.2))
+	map_title.anchor_left = 0.0
+	map_title.anchor_right = 0.42
+	map_title.anchor_top = 0.02
+	map_title.anchor_bottom = 0.12
+	add_child(map_title)
 
 	var right := VBoxContainer.new()
 	right.anchor_left = 0.44
@@ -173,6 +200,89 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	car_holder.rotation.y += delta * 0.9
+	if map_track == null or map_track.N == 0:
+		return
+	_map_t += delta
+	var a := _map_t * 0.15
+	map_cam.position = map_center + Vector3(sin(a) * map_radius, map_radius * 1.05, cos(a) * map_radius)
+	map_cam.look_at(map_center)
+	for i in map_cars.size():
+		var c: Node3D = map_cars[i]
+		var f := fmod(_map_t * 0.05 + float(i) / map_cars.size(), 1.0) * map_track.N
+		var k := int(f) % map_track.N
+		var p0 := map_track.samples[k]
+		var p1 := map_track.samples[(k + 1) % map_track.N]
+		var pos := p0.lerp(p1, f - floor(f))
+		c.position = pos
+		c.look_at(pos + map_track.tangents[k], Vector3.UP)
+
+
+var map_vp: SubViewport
+var map_root: Node3D
+var map_cam: Camera3D
+var map_title: Label
+var map_track: Track
+var map_cars: Array = []
+var map_center := Vector3.ZERO
+var map_radius := 40.0
+var _map_t := 0.0
+var _map_shown := -1
+
+
+func _build_map() -> void:
+	if _map_shown == Game.track_index:
+		return
+	_map_shown = Game.track_index
+	for ch in map_root.get_children():
+		ch.queue_free()
+	map_cars.clear()
+	var t: Dictionary = Game.TRACKS[Game.track_index]
+	map_title.text = t["name"]
+	var env := Environment.new()
+	var sky := Sky.new()
+	if t.has("sky_tex"):
+		var pm := PanoramaSkyMaterial.new()
+		pm.panorama = load(t["sky_tex"])
+		sky.sky_material = pm
+	else:
+		var sm := ProceduralSkyMaterial.new()
+		sm.sky_top_color = t["sky_top"]
+		sm.sky_horizon_color = t["sky_horizon"]
+		sm.ground_horizon_color = t["sky_horizon"]
+		sky.sky_material = sm
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(1, 0.97, 0.95)
+	env.ambient_light_energy = 0.5
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.85
+	var we := WorldEnvironment.new()
+	we.environment = env
+	map_root.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.light_energy = t["sun"] * 0.8
+	sun.light_color = t["sun_color"]
+	sun.rotation_degrees = Vector3(-55, -35, 0)
+	sun.shadow_enabled = true
+	map_root.add_child(sun)
+	map_track = Track.new()
+	map_root.add_child(map_track)
+	map_track.build(t["moves"], t["seed"], t)
+	var lo := Vector3(INF, 0, INF)
+	var hi := Vector3(-INF, 0, -INF)
+	for p in map_track.samples:
+		lo = Vector3(minf(lo.x, p.x), 0, minf(lo.z, p.z))
+		hi = Vector3(maxf(hi.x, p.x), 0, maxf(hi.z, p.z))
+	map_center = (lo + hi) * 0.5
+	map_radius = maxf(hi.x - lo.x, hi.z - lo.z) * 0.95 + 10.0
+	for i in 4:
+		var holder := Node3D.new()
+		var cm: Node3D = Game.make_car_model(Game.CARS[(Game.car_index + i * 3) % Game.CARS.size()]["model"], 3.4)
+		cm.rotation.y = PI
+		holder.add_child(cm)
+		map_root.add_child(holder)
+		map_cars.append(holder)
 
 
 func _label(text: String, size: int, col := Color.WHITE) -> Label:
@@ -211,6 +321,7 @@ func _change_car(d: int) -> void:
 
 func _change_track(d: int) -> void:
 	Game.track_index = posmod(Game.track_index + d, Game.TRACKS.size())
+	_build_map()
 	var locked := Game.track_index >= Game.unlocked
 	lbl_track.text = Game.TRACKS[Game.track_index]["name"]
 	lock_icon.visible = locked
