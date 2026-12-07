@@ -7,10 +7,15 @@ var current: Node
 func _ready() -> void:
 	get_tree().set_auto_accept_quit(true)
 	get_tree().quit_on_go_back = false
-	show_menu()
 	var args := OS.get_cmdline_user_args()
 	if args.has("--autotest"):
+		show_menu()
 		_autotest(args)
+		return
+	var intro := Control.new()
+	intro.set_script(load("res://scripts/intro.gd"))
+	intro.done.connect(show_menu)
+	_swap(intro)
 
 
 ## Development helper: saves screenshots (not used in normal play).
