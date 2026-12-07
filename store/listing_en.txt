@@ -1,0 +1,43 @@
+APP NAME (max 30):
+Crazy Toy Cars
+
+SHORT DESCRIPTION (max 80):
+Race wild toy cars, grab silly power-ups and win the cup! Fun for kids.
+
+FULL DESCRIPTION:
+Get ready for the craziest toy car race ever! 🏎️
+
+Pick your favorite toy car and race against 5 other cars on bright, colorful tracks. Grab mystery boxes for funny power-ups and use them to stay in first place!
+
+🚀 FUNNY POWER-UPS
+• Firework Rocket – zoom it at the car in front
+• Nails and Oil – leave a surprise for the cars behind you
+• Bubble Gum, Water Balloon and Freeze Ray – slow the others down
+• Electric Zap – shock the car ahead
+• Nitro Boost and Shield Bubble – go faster and stay safe
+
+🏁 5 DIFFERENT TRACKS
+Sunny Park, Twisty Town, Dusk Speedway, Candy Land and Snow Mountain. Finish in the top 3 to unlock the next track!
+
+🏆 CHAMPIONSHIP CUP
+Race all the tracks in a row and collect the most points to win the golden cup.
+
+🚗 COOL TOY CARS
+Monster trucks, jeeps, buggies, rally cars and more. Special premium cars are coming soon!
+
+👨‍👩‍👧 MADE FOR KIDS
+• Easy one-finger controls
+• No ads
+• No chat, no sign-in, no data collected
+• Works offline
+
+Have fun and race on! If you love the game, please rate it — it really helps us.
+
+Help & support: eng.khaled.musician@gmail.com
+Made by Nile Safe Studio
+
+CATEGORY: Game > Racing
+TAGS: Racing, Kids, Casual, Cars
+TARGET AGE: 5 and under? NO.  Choose: 6-8, 9-12 (and optionally 13+)
+CONTACT EMAIL: eng.khaled.musician@gmail.com
+PRIVACY POLICY URL: https://github.com/almarefa2015-tech/crazy-toy-cars/blob/main/PRIVACY.md
