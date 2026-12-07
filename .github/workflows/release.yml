@@ -1,0 +1,58 @@
+name: Build Crazy Toy Cars release AAB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export-aab:
+    runs-on: ubuntu-22.04
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup templates, SDK 36 and signing key
+        env:
+          UPLOAD_KEY_PASS: ${{ secrets.UPLOAD_KEY_PASS }}
+        run: |
+          test -n "$UPLOAD_KEY_PASS" || (echo "Missing secret UPLOAD_KEY_PASS" && exit 1)
+          mkdir -v -p ~/.local/share/godot/export_templates/
+          mv /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/4.3.stable || true
+          openssl enc -d -aes-256-cbc -pbkdf2 -in signing/upload.keystore.enc -out $GITHUB_WORKSPACE/upload.keystore -pass env:UPLOAD_KEY_PASS
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;35.0.0" || ls $ANDROID_HOME
+          mkdir -v -p ~/.config/godot
+          godot --headless -e --quit || true
+          SETTINGS=$(ls ~/.config/godot/editor_settings-4*.tres | head -1)
+          echo "export/android/android_sdk_path = \"$ANDROID_HOME\"" >> $SETTINGS
+          echo "export/android/debug_keystore = \"$GITHUB_WORKSPACE/debug.keystore\"" >> $SETTINGS
+          echo "export/android/debug_keystore_user = \"androiddebugkey\"" >> $SETTINGS
+          echo "export/android/debug_keystore_pass = \"android\"" >> $SETTINGS
+          echo "export/android/java_sdk_path = \"/usr/lib/jvm/java-17-openjdk-amd64\"" >> $SETTINGS
+
+      - name: Install Android build template and export AAB
+        working-directory: proj
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/upload.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: upload
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.UPLOAD_KEY_PASS }}
+        run: |
+          mkdir -v -p build
+          godot --headless --import || true
+          godot --headless --install-android-build-template || true
+          ls android/build | head
+          sed -i 's/compileSdk *: *[0-9]*/compileSdk   : 36/; s/targetSdk *: *[0-9]*/targetSdk    : 36/' android/build/config.gradle || true
+          grep -n "Sdk" android/build/config.gradle || true
+          godot --headless --export-release "AndroidRelease" build/crazytoycars.aab
+          ls -la build
+
+      - name: Publish AAB to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: release-${{ github.run_number }}
+          name: Crazy Toy Cars release ${{ github.run_number }}
+          files: proj/build/crazytoycars.aab

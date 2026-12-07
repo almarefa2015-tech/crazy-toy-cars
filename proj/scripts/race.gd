@@ -613,6 +613,13 @@ func _update_boxes(dt: float) -> void:
 
 
 func _roll_item(c: Car) -> String:
+	var it := _roll_item_raw(c)
+	if it == "hammer" and c == player and not Game.premium_owned:
+		it = "rocket"
+	return it
+
+
+func _roll_item_raw(c: Car) -> String:
 	var rank := ranking.find(c)
 	if rank == 0:
 		var front := ["nails", "oil", "gum", "shield"]

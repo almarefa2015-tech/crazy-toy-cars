@@ -8,6 +8,7 @@ var lbl_car: Label
 var lbl_track: Label
 var lbl_track_info: Label
 var btn_race: Button
+var btn_cup: Button
 var lock_icon: TextureRect
 
 
@@ -154,7 +155,7 @@ func _ready() -> void:
 	btn_race.custom_minimum_size = Vector2(240, 84)
 	btn_race.add_theme_font_size_override("font_size", 42)
 	brow.add_child(btn_race)
-	var btn_cup: Button = RaceScript.make_button("CUP 🏆", func():
+	btn_cup = RaceScript.make_button("CUP 🏆", func():
 		Game.start_cup()
 		start_race.emit(), Color(0.95, 0.6, 0.1))
 	btn_cup.text = "CUP"
@@ -193,6 +194,17 @@ func _ready() -> void:
 		Game.save_data()
 		refresh.call())
 	refresh.call()
+
+	var sup := Button.new()
+	sup.flat = true
+	sup.text = "Help: " + Game.SUPPORT_EMAIL
+	sup.add_theme_font_size_override("font_size", 15)
+	sup.add_theme_color_override("font_color", Color(0.85, 0.85, 1.0, 0.8))
+	sup.anchor_left = 0.42
+	sup.offset_left = 14
+	sup.offset_top = 10
+	sup.pressed.connect(func(): OS.shell_open("mailto:" + Game.SUPPORT_EMAIL + "?subject=Crazy%20Toy%20Cars"))
+	add_child(sup)
 
 	_change_car(0)
 	_change_track(0)
@@ -317,6 +329,9 @@ func _change_car(d: int) -> void:
 	var m: Node3D = Game.make_car_model(Game.CARS[Game.car_index]["model"], 1.9)
 	car_holder.add_child(m)
 	lbl_car.text = Game.CARS[Game.car_index]["name"]
+	if Game.car_locked(Game.car_index):
+		lbl_car.text += "  - COMING SOON"
+	_refresh_buttons()
 
 
 func _change_track(d: int) -> void:
@@ -325,8 +340,7 @@ func _change_track(d: int) -> void:
 	var locked := Game.track_index >= Game.unlocked
 	lbl_track.text = Game.TRACKS[Game.track_index]["name"]
 	lock_icon.visible = locked
-	btn_race.disabled = locked
-	btn_race.modulate = Color(1, 1, 1, 0.45 if locked else 1.0)
+	_refresh_buttons()
 	var key := str(Game.track_index)
 	if locked:
 		lbl_track_info.text = "Finish top 3 on the previous track to unlock"
@@ -336,3 +350,14 @@ func _change_track(d: int) -> void:
 		lbl_track_info.text = "%d laps  -  6 racers" % Game.LAPS
 	if not locked:
 		Game.save_data()
+
+
+func _refresh_buttons() -> void:
+	if btn_race == null or btn_cup == null:
+		return
+	var car_lock := Game.car_locked(Game.car_index)
+	var track_lock := Game.track_index >= Game.unlocked
+	btn_race.disabled = car_lock or track_lock
+	btn_race.modulate = Color(1, 1, 1, 0.45 if btn_race.disabled else 1.0)
+	btn_cup.disabled = car_lock
+	btn_cup.modulate = Color(1, 1, 1, 0.45 if car_lock else 1.0)

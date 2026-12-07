@@ -2,6 +2,13 @@ extends Node
 ## Global game data: cars, tracks, save file, input setup.
 
 const PACKAGE := "com.khaled.crazytoycars"
+const SUPPORT_EMAIL := "eng.khaled.musician@gmail.com"
+## Premium cars/items are shown but locked until in-app purchases are added.
+var premium_owned := false
+
+func car_locked(i: int) -> bool:
+	return bool(CARS[i].get("premium", false)) and not premium_owned
+
 const SAVE_PATH := "user://save.cfg"
 const LAPS := 3
 
@@ -12,10 +19,10 @@ const CARS := [
 	{"name": "Sand Buggy", "model": "res://models/ai/yellow.glb"},
 	{"name": "Purple Flame", "model": "res://models/ai/purple.glb"},
 	{"name": "Orange Rally", "model": "res://models/ai/orange.glb"},
-	{"name": "Toy Tank", "model": "res://models/ai/tank.glb"},
-	{"name": "Robo Racer", "model": "res://models/ai/robot.glb"},
-	{"name": "Rocket Truck", "model": "res://models/ai/rocket_truck.glb"},
-	{"name": "Golden Star", "model": "res://models/ai/gold.glb"},
+	{"name": "Toy Tank", "model": "res://models/ai/tank.glb", "premium": true},
+	{"name": "Robo Racer", "model": "res://models/ai/robot.glb", "premium": true},
+	{"name": "Rocket Truck", "model": "res://models/ai/rocket_truck.glb", "premium": true},
+	{"name": "Golden Star", "model": "res://models/ai/gold.glb", "premium": true},
 ]
 
 const TRACKS := [
@@ -156,7 +163,6 @@ func load_data() -> void:
 	music_on = bool(cf.get_value("game", "music_on", true))
 	sound_on = bool(cf.get_value("game", "sound_on", true))
 	car_index = clampi(car_index, 0, CARS.size() - 1)
-	unlocked = TRACKS.size()
 	track_index = clampi(track_index, 0, unlocked - 1)
 
 

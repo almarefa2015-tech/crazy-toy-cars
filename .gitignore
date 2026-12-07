@@ -1,3 +1,4 @@
 proj/.godot/
 proj/build/
 *.keystore
+proj/android/
