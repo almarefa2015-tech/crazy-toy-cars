@@ -61,10 +61,10 @@ func _ready() -> void:
 	var right := VBoxContainer.new()
 	right.anchor_left = 0.44
 	right.anchor_right = 0.98
-	right.anchor_top = 0.12
-	right.anchor_bottom = 0.96
+	right.anchor_top = 0.08
+	right.anchor_bottom = 0.98
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
-	right.add_theme_constant_override("separation", 10)
+	right.add_theme_constant_override("separation", 4)
 	add_child(right)
 
 	var h1 := _label("CHOOSE YOUR CAR", 34, Color(0.75, 1.0, 0.2))
@@ -78,7 +78,7 @@ func _ready() -> void:
 	row.add_child(_arrow("res://ui/btn_left.png", func(): _change_car(-1)))
 	var svc := SubViewportContainer.new()
 	svc.stretch = true
-	svc.custom_minimum_size = Vector2(360, 240)
+	svc.custom_minimum_size = Vector2(320, 170)
 	svc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(svc)
 	var vp := SubViewport.new()
@@ -150,16 +150,20 @@ func _ready() -> void:
 	brow.add_theme_constant_override("separation", 18)
 	right.add_child(brow)
 	btn_race = RaceScript.make_button("RACE!", func():
+		if _blocked():
+			return
 		Game.cup_active = false
 		start_race.emit(), Color(0.35, 0.75, 0.1))
-	btn_race.custom_minimum_size = Vector2(240, 84)
+	btn_race.custom_minimum_size = Vector2(240, 76)
 	btn_race.add_theme_font_size_override("font_size", 42)
 	brow.add_child(btn_race)
 	btn_cup = RaceScript.make_button("CUP 🏆", func():
+		if _blocked(true):
+			return
 		Game.start_cup()
 		start_race.emit(), Color(0.95, 0.6, 0.1))
 	btn_cup.text = "CUP"
-	btn_cup.custom_minimum_size = Vector2(200, 84)
+	btn_cup.custom_minimum_size = Vector2(200, 76)
 	btn_cup.add_theme_font_size_override("font_size", 42)
 	brow.add_child(btn_cup)
 	var cup_info := _label("CUP = all 5 tracks in a row, most points wins!", 18, Color(0.85, 0.85, 1.0))
@@ -357,7 +361,27 @@ func _refresh_buttons() -> void:
 		return
 	var car_lock := Game.car_locked(Game.car_index)
 	var track_lock := Game.track_index >= Game.unlocked
-	btn_race.disabled = car_lock or track_lock
-	btn_race.modulate = Color(1, 1, 1, 0.45 if btn_race.disabled else 1.0)
-	btn_cup.disabled = car_lock
-	btn_cup.modulate = Color(1, 1, 1, 0.45 if car_lock else 1.0)
+	btn_race.modulate = Color(1, 1, 1, 0.55 if (car_lock or track_lock) else 1.0)
+	btn_cup.modulate = Color(1, 1, 1, 0.55 if car_lock else 1.0)
+
+
+## Explain why the player can't start instead of silently ignoring the tap.
+func _blocked(cup := false) -> bool:
+	var msg := ""
+	if Game.car_locked(Game.car_index):
+		msg = "This car is COMING SOON - pick another car!"
+	elif not cup and Game.track_index >= Game.unlocked:
+		msg = "Track locked - finish top 3 on the previous track!"
+	if msg == "":
+		return false
+	lbl_track_info.text = msg
+	lbl_track_info.add_theme_color_override("font_color", Color(1.0, 0.6, 0.2))
+	var tw := create_tween()
+	lbl_track_info.pivot_offset = lbl_track_info.size * 0.5
+	tw.tween_property(lbl_track_info, "scale", Vector2.ONE * 1.12, 0.12)
+	tw.tween_property(lbl_track_info, "scale", Vector2.ONE, 0.12)
+	get_tree().create_timer(2.5).timeout.connect(func():
+		if is_instance_valid(lbl_track_info):
+			lbl_track_info.add_theme_color_override("font_color", Color(0.8, 0.8, 1.0))
+			_change_track(0))
+	return true
